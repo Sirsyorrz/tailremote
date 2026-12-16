@@ -42,6 +42,28 @@
 
 <br />
 
+## KDE Plasma host (this fork)
+
+This fork adds a KDE Plasma 6 (Wayland) backend to the Linux host. It uses KWin's own interfaces, the same ones KRDP uses, so it runs unattended with no portal prompt:
+
+- capture: `zkde_screencast_unstable_v1` gives a PipeWire stream per output, encoded with NVENC or VA-API
+- input: `org_kde_kwin_fake_input`, which goes through KWin like a real keyboard and mouse, so the active keyboard layout applies
+- virtual displays: KWin virtual outputs, created and removed on demand, including the HiDPI scale
+- idle: the ScreenSaver and PowerManagement inhibitors are held while a viewer is connected
+
+Drag and drop into a specific app window isn't supported on KDE. Dropped files go to Downloads and the clipboard instead.
+
+Build and install (Arch / CachyOS):
+
+```bash
+cd linux/packaging/kde
+makepkg -si
+systemctl --user enable --now tailremote-host.service
+tailremote status
+```
+
+Other distros: `cmake -S linux -B build -DTAILREMOTE_DESKTOP=kde && cmake --build build`, then run `build/tailremote up --web-dir web`.
+
 ## Real-World Benchmark
 
 <div align="center">
