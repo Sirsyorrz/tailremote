@@ -18,6 +18,15 @@ pkg_get_variable(WAYLAND_PROTOCOLS_DIR wayland-protocols pkgdatadir)
 find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
 pkg_check_modules(PIPEWIRE QUIET IMPORTED_TARGET libpipewire-0.3)
 
+set(TAILREMOTE_DESKTOP "hyprland" CACHE STRING "Desktop backend for capture and input: hyprland or kde")
+set_property(CACHE TAILREMOTE_DESKTOP PROPERTY STRINGS hyprland kde)
+if(TAILREMOTE_DESKTOP STREQUAL "kde")
+  pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
+  pkg_check_modules(SYSTEMD REQUIRED IMPORTED_TARGET libsystemd)
+elseif(NOT TAILREMOTE_DESKTOP STREQUAL "hyprland")
+  message(FATAL_ERROR "TAILREMOTE_DESKTOP must be hyprland or kde")
+endif()
+
 set(TR_WL_GENERATED_HDRS "")
 set(TR_WL_GENERATED_SRCS "")
 
@@ -49,6 +58,12 @@ tr_add_wayland_protocol("${CMAKE_CURRENT_SOURCE_DIR}/protocols/wlr-layer-shell-u
 tr_add_wayland_protocol("${CMAKE_CURRENT_SOURCE_DIR}/protocols/virtual-keyboard-unstable-v1.xml" "virtual-keyboard-unstable-v1")
 tr_add_wayland_protocol("${WAYLAND_PROTOCOLS_DIR}/unstable/idle-inhibit/idle-inhibit-unstable-v1.xml" "idle-inhibit-unstable-v1")
 tr_add_wayland_protocol("${WAYLAND_PROTOCOLS_DIR}/stable/xdg-shell/xdg-shell.xml" "xdg-shell")
+if(TAILREMOTE_DESKTOP STREQUAL "kde")
+  tr_add_wayland_protocol("${WAYLAND_PROTOCOLS_DIR}/unstable/xdg-output/xdg-output-unstable-v1.xml" "xdg-output-unstable-v1")
+  tr_add_wayland_protocol("${CMAKE_CURRENT_SOURCE_DIR}/protocols/zkde-screencast-unstable-v1.xml" "zkde-screencast-unstable-v1")
+  tr_add_wayland_protocol("${CMAKE_CURRENT_SOURCE_DIR}/protocols/fake-input.xml" "fake-input")
+  tr_add_wayland_protocol("${CMAKE_CURRENT_SOURCE_DIR}/protocols/kde-output-order-v1.xml" "kde-output-order-v1")
+endif()
 
 set(TR_SHARED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../shared")
 
@@ -93,6 +108,27 @@ set(TR_WOL_SOURCES
   src/wol/tr_wol_relay.c
 )
 
+if(TAILREMOTE_DESKTOP STREQUAL "kde")
+  set(TR_DESKTOP_SOURCES
+    src/kde/tr_kwin_outputs.c
+    src/kde/tr_capture_kwin.c
+    src/kde/tr_input_kwin.c
+    src/kde/tr_kde_session.c
+  )
+else()
+  set(TR_DESKTOP_SOURCES
+    src/capture/tr_capture_hypr.c
+    src/capture/tr_capture_displays.c
+    src/capture/tr_capture_wayland.c
+    src/tr_input_wayland.c
+    src/tr_input_keyboard.c
+    src/tr_wayland_dnd.c
+    src/tr_wayland_dnd_protocol.c
+    src/tr_drop_target_hypr.c
+    src/tr_drop_target_geometry.c
+  )
+endif()
+
 set(TR_LINUX_SOURCES
   src/tr_json.c
   src/tr_proc.c
@@ -108,9 +144,7 @@ set(TR_LINUX_SOURCES
   src/host/tr_host_offer.c
   src/host/tr_host_sessions.c
   src/host/tr_host_transfer.c
-  src/capture/tr_capture_hypr.c
-  src/capture/tr_capture_displays.c
-  src/capture/tr_capture_wayland.c
+  ${TR_DESKTOP_SOURCES}
   src/encoder/tr_encoder_nvenc.c
   src/encoder/tr_encoder_nvenc_probe.c
   src/encoder/tr_encoder_vaapi.c
@@ -119,13 +153,8 @@ set(TR_LINUX_SOURCES
   src/encoder/tr_vaapi_bitstream.c
   src/encoder/tr_vaapi_buffers.c
   src/encoder/tr_encoder.c
-  src/tr_input_wayland.c
-  src/tr_input_keyboard.c
+  src/tr_input_evdev.c
   src/tr_clipboard_wayland.c
-  src/tr_wayland_dnd.c
-  src/tr_wayland_dnd_protocol.c
-  src/tr_drop_target_hypr.c
-  src/tr_drop_target_geometry.c
   src/tr_audio_pipewire.c
   src/tr_omarchy.c
   src/panel/tr_panel_state.c
@@ -157,6 +186,7 @@ endif()
 target_compile_definitions(tailremote PRIVATE
   TAILREMOTE_VERSION="${TAILREMOTE_VERSION}"
   TAILREMOTE_HAS_VAAPI=1
+  $<IF:$<STREQUAL:${TAILREMOTE_DESKTOP},kde>,TAILREMOTE_DESKTOP_KDE=1,TAILREMOTE_DESKTOP_KDE=0>
   _GNU_SOURCE
 )
 target_compile_options(tailremote PRIVATE
@@ -183,6 +213,10 @@ target_link_libraries(tailremote PRIVATE
 if(PIPEWIRE_FOUND)
   target_compile_definitions(tailremote PRIVATE TAILREMOTE_HAS_PIPEWIRE=1)
   target_link_libraries(tailremote PRIVATE PkgConfig::PIPEWIRE)
+endif()
+if(TAILREMOTE_DESKTOP STREQUAL "kde")
+  target_include_directories(tailremote PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/kde")
+  target_link_libraries(tailremote PRIVATE PkgConfig::SYSTEMD)
 endif()
 
 include(CTest)

@@ -8,6 +8,8 @@ TailRemote links against the following third-party open-source library:
 |---|---|---|---|
 | **Mbed TLS** | macOS, Windows | Apache-2.0 OR GPL-2.0-or-later | https://github.com/Mbed-TLS/mbedtls |
 
+The KDE Plasma host build generates Wayland client code from KDE protocol files in `linux/protocols/` (`fake-input.xml` and `zkde-screencast-unstable-v1.xml`: LGPL-2.1-or-later; `kde-output-order-v1.xml`: MIT-CMU), taken from https://invent.kde.org/libraries/plasma-wayland-protocols.
+
 ### Optional Runtime Downloads (Not Bundled)
 
 - **Virtual Display Driver** (Windows, MIT, https://github.com/VirtualDrivers/Virtual-Display-Driver): optionally downloaded and installed on demand when the user enables virtual displays.

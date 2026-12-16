@@ -223,9 +223,12 @@ static bool detect_hyprland(void) {
 }
 
 static void action_ai_fix(tr_wl_panel_t *p) {
-    const char *platform_label = p->theme.detected ? "Linux/Omarchy"
+    const char *platform_label = TAILREMOTE_DESKTOP_KDE ? "Linux/KDE Plasma"
+                               : p->theme.detected ? "Linux/Omarchy"
                                : detect_hyprland() ? "Linux/Hyprland"
                                                    : "Linux/Wayland";
+    const char *capture_label = TAILREMOTE_DESKTOP_KDE ? "KWin screen capture"
+                                                       : "Hyprland screen capture";
     const char *ts_status = p->state.network_error[0] ? p->state.network_error
                           : p->state.url[0]           ? p->state.url
                                                       : "not connected";
@@ -234,13 +237,14 @@ static void action_ai_fix(tr_wl_panel_t *p) {
              "Help me troubleshoot TailRemote on %s (host: %s). "
              "Status: Tailscale=%s; tailremote host=%s%s%s. "
              "Please help get Tailscale (tailscale up / serve), hardware video encoding "
-             "(NVENC / VA-API), and Hyprland screen capture working cleanly.",
+             "(NVENC / VA-API), and %s working cleanly.",
              platform_label,
              p->state.hostname[0] ? p->state.hostname : "linux-host",
              ts_status,
              p->state.host_running ? "reachable" : "not reachable",
              p->state.direct_error[0] ? "; directError=" : "",
-             p->state.direct_error[0] ? p->state.direct_error : "");
+             p->state.direct_error[0] ? p->state.direct_error : "",
+             capture_label);
 
     char cli[32] = { 0 };
     pid_t copy_pid = -1;

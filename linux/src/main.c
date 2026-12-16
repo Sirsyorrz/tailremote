@@ -78,7 +78,7 @@ static void print_help(void) {
         "  --port <N>                  Local HTTP listen port (default: 7442)\n"
         "  --https-port <N>            Tailscale Serve HTTPS port (default: 7443)\n"
         "  --web-dir <DIR>             Path to web/ static assets\n"
-        "  --headless                  Create a headless Hyprland output if no display exists\n"
+        "  --headless                  Create a headless virtual output if no display exists\n"
         "  --direct                    Direct Network mode (0.0.0.0 + session token auth)\n"
         "  --token <TOKEN>             Custom token for --direct mode\n"
         "  --no-serve                  Do not run 'tailscale serve --bg'\n"
@@ -348,6 +348,9 @@ static const char *detect_platform_tag(const tr_jv_t *status_root) {
         if (tr_omarchy_read_theme(&omarchy) && omarchy.detected) {
             return "linux/omarchy";
         }
+    }
+    if (TAILREMOTE_DESKTOP_KDE) {
+        return "linux/kde";
     }
     if (detect_hyprland()) {
         return "linux/hyprland";
