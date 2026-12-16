@@ -382,9 +382,24 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     { passive: false },
   );
 
+  // macOS browsers never fire keyup for keys pressed while Cmd is held, which
+  // leaves them stuck down (and auto-repeating) on the host. Send those as taps.
+  const isMacClient = /Mac/i.test(navigator.platform || navigator.userAgent) &&
+    !/iPhone|iPad|iPod/i.test(navigator.userAgent);
+  function releaseHeldKeys() {
+    for (const code of [...held]) {
+      if (modifierBits[code]) continue;
+      held.delete(code);
+      key('up', code, 0);
+    }
+  }
   function hardwareKey(event) {
     if (!event.code || event.code === 'Unidentified') return;
     const down = event.type === 'keydown';
+    const tap = down && isMacClient && event.metaKey && !modifierBits[event.code];
+    if (!down && isMacClient && (event.code === 'MetaLeft' || event.code === 'MetaRight')) {
+      releaseHeldKeys();
+    }
     if (down && getHost?.()?.platform === 'windows' &&
         event.ctrlKey && event.altKey && !event.metaKey &&
         (event.code === 'End' || event.code === 'Delete')) {
@@ -395,7 +410,7 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     if (down && !event.repeat && onBeforePaste && event.code === 'KeyV' &&
         ((event.metaKey && !event.shiftKey) || event.ctrlKey) && !event.altKey) {
       const mods = eventModifiers(event);
-      held.add(event.code);
+      if (!tap) held.add(event.code);
       clearPendingPaste();
       let resolvePaste;
       const payloadPromise = new Promise((resolve) => { resolvePaste = resolve; });
@@ -409,7 +424,11 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
       };
       pendingPaste = entry;
       paste(
-        () => emitKey('down', 'KeyV', mods, false),
+        () => {
+          const ok = emitKey('down', 'KeyV', mods, false);
+          if (tap) emitKey('up', 'KeyV', mods);
+          return ok;
+        },
         payloadPromise,
         () => { held.delete('KeyV'); },
       );
@@ -421,6 +440,12 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
       enqueue(() => onRemoteClipboardAction());
     }
     event.preventDefault();
+    if (tap) {
+      const mods = eventModifiers(event);
+      key('down', event.code, mods, event.repeat);
+      key('up', event.code, mods);
+      return;
+    }
     if (down) {
       held.add(event.code);
     } else {
